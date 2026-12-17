@@ -1,0 +1,20 @@
+# Dependencias y compilación
+node_modules
+.next
+out
+
+# Control de versiones
+.git
+.gitignore
+
+# Variables de entorno y secretos
+.env
+.env*
+
+# Archivos locales y logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+*.tsbuildinfo
+README.md

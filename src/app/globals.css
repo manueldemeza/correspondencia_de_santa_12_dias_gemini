@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), "Segoe UI", system-ui, sans-serif;
+  --font-serif: var(--font-lora), Georgia, Cambria, serif;
+  --font-script: var(--font-dancing), "Brush Script MT", cursive;
+}
+
+:root {
+  --bg-cream: #fbf6ee;
+  --bg-paper: #fffdf8;
+  --ink-primary: #2b1d16;
+  --ink-secondary: #5c473c;
+  --santa-red: #9e1b24;
+  --santa-red-dark: #7a121a;
+  --pine-green: #1d4d3a;
+  --gold-warm: #c9922e;
+}
+
+body {
+  background-color: #0b1622;
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(158, 27, 36, 0.24), transparent 40%),
+    radial-gradient(circle at 86% 14%, rgba(201, 146, 46, 0.14), transparent 36%),
+    radial-gradient(circle at 50% 100%, rgba(29, 77, 58, 0.42), transparent 55%),
+    linear-gradient(180deg, #09131d 0%, #0f2128 52%, #0a171d 100%);
+  color: var(--ink-primary);
+}
+
+/* Borde estilo correo aéreo navideño atenuado para modo oscuro */
+.airmail-border {
+  background: repeating-linear-gradient(
+    -45deg,
+    #821922 0px,
+    #821922 12px,
+    #2b2520 12px,
+    #2b2520 20px,
+    #1b4937 20px,
+    #1b4937 32px,
+    #2b2520 32px,
+    #2b2520 40px
+  );
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 2.6s ease-in-out infinite;
+}
+
+/* Animación sutil de nieve en el fondo (solo transform/opacity en GPU) */
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, -8vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--snow-opacity, 0.55);
+  }
+  88% {
+    opacity: var(--snow-opacity, 0.55);
+  }
+  100% {
+    transform: translate3d(var(--snow-drift, 18px), 108vh, 0);
+    opacity: 0;
+  }
+}
+
+.snowflake {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(235, 246, 255, 0.85) 55%,
+    transparent 100%
+  );
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+  will-change: transform, opacity;
+  animation: snowfall var(--snow-duration, 16s) linear var(--snow-delay, 0s)
+    infinite;
+}
+
+/* Animación suave de llegada de la postal */
+@keyframes postcardArrive {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.98) rotate(-0.6deg);
+    box-shadow: 0 0 0 rgba(212, 162, 76, 0);
+  }
+  65% {
+    opacity: 1;
+    box-shadow: 0 0 28px rgba(212, 162, 76, 0.28);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    box-shadow: 0 18px 34px -14px rgba(0, 0, 0, 0.55);
+  }
+}
+
+.postcard-reveal {
+  animation: postcardArrive 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .postcard-reveal {
+    animation: none;
+  }
+
+  .snow-layer {
+    display: none;
+  }
+}
