@@ -354,7 +354,7 @@ export default function HomePage() {
 
   const cargarCartasRecientes = useCallback(async () => {
     try {
-      const res = await fetch("/api/carta", { cache: "no-store" });
+      const res = await fetch("/api/cartas", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { cartas?: CartaRegistro[] };
       if (Array.isArray(data.cartas)) {

@@ -37,7 +37,7 @@ El proyecto está diseñado como una base limpia, responsiva y lista para desple
 - **Pie de página personalizado:** acredita la aplicación como una misión navideña encomendada por Santa a Manuel Demeza.
 
 ### Cartas recientes (panel derecho — pestaña «Cartas recientes»)
-- Consulta `GET /api/carta` para listar las cartas enviadas en orden cronológico inverso (las más recientes primero), junto con un contador en la pestaña.
+- Consulta `GET /api/cartas` para listar las cartas enviadas en orden cronológico inverso (las más recientes primero), junto con un contador en la pestaña.
 - Permite hacer clic en **«Ver postal»** en cualquier elemento para abrir la respuesta completa de Santa en la pestaña de postal.
 
 ### Diseño visual y ambiente nocturno invernal
@@ -57,8 +57,10 @@ correspondencia-santa/
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   └── carta/
-│   │   │       └── route.ts        # Endpoints GET y POST con validaciones
+│   │   │   ├── carta/
+│   │   │   │   └── route.ts        # POST con Gemini (Vertex AI) + guardado en Firestore y GET
+│   │   │   └── cartas/
+│   │   │       └── route.ts        # GET historial real desde Cloud Firestore (force-dynamic)
 │   │   ├── globals.css             # Tailwind v4, tema oscuro invernal, animación de nieve y postal
 │   │   ├── layout.tsx              # Layout raíz, metadatos y tipografía
 │   │   └── page.tsx                # Interfaz principal de dos paneles (Formulario + Buzón)
@@ -73,6 +75,7 @@ correspondencia-santa/
 ├── .dockerignore                   # Excluye node_modules, .next, .git y .env*
 ├── .gcloudignore                   # Excluye node_modules, .next, .git y .env*
 ├── .gitignore                      # Estándar Next.js + exclusión de .env*
+└── README.md                       # Portada y guía rápida del repositorio
 └── SPEC.md                         # Documentación técnica del proyecto
 ```
 
