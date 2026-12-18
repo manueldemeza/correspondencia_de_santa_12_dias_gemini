@@ -21,9 +21,26 @@ const dancingScript = Dancing_Script({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    "https://correspondencia-santa-525985812738.us-central1.run.app"
+  ),
   title: "La Correspondencia de Santa | Polo Norte",
   description:
-    "Envía tu carta navideña directamente al Polo Norte y recibe una postal cálida firmada por Santa Claus.",
+    "Envía tu carta navideña directamente al Polo Norte y recibe una postal mágica firmada por Santa Claus.",
+  openGraph: {
+    title: "La Correspondencia de Santa | Polo Norte",
+    description:
+      "Escribe tu carta navideña al Polo Norte y abre tu postal personalizada firmada por Santa Claus.",
+    type: "website",
+    locale: "es_MX",
+    siteName: "La Correspondencia de Santa",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "La Correspondencia de Santa | Polo Norte",
+    description:
+      "Envía tu carta al Polo Norte y recibe una postal mágica firmada por Santa Claus.",
+  },
 };
 
 export default function RootLayout({

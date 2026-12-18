@@ -11,6 +11,8 @@ export interface CartaRegistro extends CartaInput {
   id: string;
   respuesta: string;
   creadaEn: string;
+  lat?: number;
+  lon?: number;
 }
 
 export const MAX_CARTA_LENGTH = 500;
@@ -249,10 +251,42 @@ function obtenerFirestore(): Firestore | null {
   return globalForSanta.__correspondenciaSantaFirestore;
 }
 
+export async function geocodificarCiudad(
+  ciudad: string
+): Promise<{ lat: number; lon: number } | null> {
+  const consulta = ciudad.trim();
+  if (!consulta) return null;
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(consulta)}`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "LaCorrespondenciaDeSanta/1.0 (CloudRun)",
+        "Accept-Language": "es,en",
+      },
+      signal: AbortSignal.timeout(2000),
+    });
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as Array<{ lat?: string; lon?: string }>;
+    const first = data[0];
+    if (!first?.lat || !first?.lon) return null;
+
+    const lat = Number(first.lat);
+    const lon = Number(first.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+
+    return { lat, lon };
+  } catch {
+    return null;
+  }
+}
+
 function guardarEnMemoria(
   datos: CartaInput,
   respuesta: string,
-  creadaEn: string
+  creadaEn: string,
+  coords?: { lat: number; lon: number } | null
 ): CartaRegistro {
   const registro: CartaRegistro = {
     id: crypto.randomUUID(),
@@ -261,6 +295,7 @@ function guardarEnMemoria(
     carta: datos.carta,
     respuesta,
     creadaEn,
+    ...(coords ? { lat: coords.lat, lon: coords.lon } : {}),
   };
 
   cartasEnMemoria.unshift(registro);
@@ -274,7 +309,8 @@ function guardarEnMemoria(
 
 export async function guardarCarta(
   datos: CartaInput,
-  respuesta: string
+  respuesta: string,
+  coords?: { lat: number; lon: number } | null
 ): Promise<CartaRegistro> {
   const creadaEn = new Date().toISOString();
   const db = obtenerFirestore();
@@ -287,6 +323,7 @@ export async function guardarCarta(
         carta: datos.carta,
         respuesta,
         creadaEn,
+        ...(coords ? { lat: coords.lat, lon: coords.lon } : {}),
       });
 
       console.info(
@@ -300,6 +337,7 @@ export async function guardarCarta(
         carta: datos.carta,
         respuesta,
         creadaEn,
+        ...(coords ? { lat: coords.lat, lon: coords.lon } : {}),
       };
     } catch (err) {
       console.error(
@@ -313,7 +351,7 @@ export async function guardarCarta(
     );
   }
 
-  return guardarEnMemoria(datos, respuesta, creadaEn);
+  return guardarEnMemoria(datos, respuesta, creadaEn, coords);
 }
 
 export async function obtenerCartasRecientes(): Promise<CartaRegistro[]> {
@@ -329,6 +367,8 @@ export async function obtenerCartasRecientes(): Promise<CartaRegistro[]> {
 
       return snapshot.docs.map((doc) => {
         const data = doc.data();
+        const lat = typeof data.lat === "number" ? data.lat : undefined;
+        const lon = typeof data.lon === "number" ? data.lon : undefined;
         return {
           id: doc.id,
           nombre: typeof data.nombre === "string" ? data.nombre : "",
@@ -339,6 +379,7 @@ export async function obtenerCartasRecientes(): Promise<CartaRegistro[]> {
             typeof data.creadaEn === "string"
               ? data.creadaEn
               : new Date().toISOString(),
+          ...(lat !== undefined && lon !== undefined ? { lat, lon } : {}),
         };
       });
     } catch (err) {

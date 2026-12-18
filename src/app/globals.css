@@ -112,9 +112,46 @@ body {
   animation: postcardArrive 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+.map-flight-arc {
+  animation: dashFlow 2.4s linear infinite;
+}
+
+/* Encabezado rojo terciopelo cálido de Santa con destello sutil */
+.santa-header {
+  background:
+    radial-gradient(circle at 18% 0%, rgba(247, 220, 160, 0.2), transparent 44%),
+    radial-gradient(circle at 82% 100%, rgba(212, 162, 76, 0.14), transparent 46%),
+    linear-gradient(135deg, #5e151a 0%, #8b2027 48%, #69171d 100%);
+}
+
+@keyframes twinkleWarm {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.fairy-light {
+  animation: twinkleWarm var(--twinkle-dur, 3.2s) ease-in-out
+    var(--twinkle-delay, 0s) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
-  .postcard-reveal {
+  .postcard-reveal,
+  .map-flight-arc,
+  .fairy-light {
     animation: none;
   }
 

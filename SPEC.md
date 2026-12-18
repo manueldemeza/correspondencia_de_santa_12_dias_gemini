@@ -30,7 +30,11 @@ El proyecto está diseñado como una base limpia, responsiva y lista para desple
 ### Postal de Santa (panel derecho — pestaña «Postal de Santa»)
 - Al enviar una carta, muestra el estado de carga **«Los elfos están entregando tu carta...»**.
 - Despliega la respuesta de Santa con una **animación suave de llegada** en un diseño de **postal de correo aéreo del Polo Norte**, incluyendo matasellos circular SVG, sello de lacre rojo con relieve dorado, título y firma manuscrita en fuente caligráfica (`Dancing Script`), cuerpo legible en `Lora` y referencia a la carta enviada.
-- Incluye botones de acción amigables para **descargar la imagen de la postal** (ideal para subir a estados o historias), **copiar el texto** y **compartir en WhatsApp, Telegram y Facebook**.
+- Incluye un **sobre sellado interactivo** con sonido sintetizado de lacre y rasgado de papel (Web Audio API) antes de revelar la postal.
+- Incluye botones de acción amigables para **escuchar la postal con la voz de Santa** (`POST /api/voz` con Gemini TTS `gemini-3.8-flash-lite-tts` y tope global de presupuesto de ~\$2 USD en Firestore), **descargar la imagen de la postal**, **copiar el texto** y **compartir en WhatsApp, Telegram y Facebook**.
+- **Mapa Mágico del Polo Norte (`MapaPoloNorte`):** atlas navideño cálido en SVG (continentes sepia-pergamino con bordes dorados y estrellitas sutiles) que traza estelas luminosas doradas desde las coordenadas geocodificadas de cada carta en Firestore hacia el Polo Norte.
+- **Encabezado rojo terciopelo de Santa:** degradado rojo cálido profundo con guirnalda minimalista de lucecitas navideñas cálidas parpadeando suavemente (con soporte para `prefers-reduced-motion`).
+- **Favicon y Open Graph:** icono de gorrito de Santa (`src/app/icon.svg`) y tarjeta `1200×630` (`src/app/opengraph-image.tsx`) para vistas previas en WhatsApp y Facebook.
 
 ### Encabezado y pie de página
 - **Cuenta regresiva a Nochebuena:** muestra dinámicamente cuántos días faltan para el 24 de diciembre (con mensajes especiales en Nochebuena y Navidad).
@@ -58,9 +62,15 @@ correspondencia-santa/
 │   ├── app/
 │   │   ├── api/
 │   │   │   ├── carta/
-│   │   │   │   └── route.ts        # POST con Gemini (Vertex AI) + guardado en Firestore y GET
-│   │   │   └── cartas/
-│   │   │       └── route.ts        # GET historial real desde Cloud Firestore (force-dynamic)
+│   │   │   │   └── route.ts        # POST con Gemini (Vertex AI), geocodificación y Firestore + GET
+│   │   │   ├── cartas/
+│   │   │   │   └── route.ts        # GET historial real desde Cloud Firestore (force-dynamic)
+│   │   │   └── voz/
+│   │   │       └── route.ts        # POST Gemini TTS con tope de presupuesto ($2 USD) en Firestore
+│   │   ├── icon.svg                # Favicon de gorrito de Santa
+│   │   ├── opengraph-image.tsx     # Tarjeta Open Graph (1200x630) para compartir enlace
+│   ├── components/
+│   │   └── MapaPoloNorte.tsx       # Radar postal mundial en SVG con rutas al Polo Norte
 │   │   ├── globals.css             # Tailwind v4, tema oscuro invernal, animación de nieve y postal
 │   │   ├── layout.tsx              # Layout raíz, metadatos y tipografía
 │   │   └── page.tsx                # Interfaz principal de dos paneles (Formulario + Buzón)

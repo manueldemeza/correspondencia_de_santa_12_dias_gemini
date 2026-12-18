@@ -8,14 +8,22 @@ Aplicación web navideña donde puedes escribir tu carta al Polo Norte, recibir 
 ## Stack técnico
 
 - **Frontend y API:** Next.js 15 (App Router), TypeScript, Tailwind CSS v4
-- **Inteligencia Artificial:** `@google/genai` (Vertex AI / Gemini Enterprise Agent Platform, modelo `gemini-4-hydrogen`, autenticando vía ADC / cuenta de servicio sin API keys)
-- **Base de datos:** Cloud Firestore (`@google-cloud/firestore`, colección `cartas`)
+- **Inteligencia Artificial (Texto y Voz):** `@google/genai` en Vertex AI / Gemini Enterprise Agent Platform (`gemini-4-hydrogen` para cartas y `gemini-3.8-flash-lite-tts` para la voz de Santa con tope global de ~\$2 USD en Firestore, autenticando vía ADC / cuenta de servicio sin API keys)
+- **Base de datos:** Cloud Firestore (`@google-cloud/firestore`, colecciones `cartas` y `config/tts_budget`)
 - **Despliegue:** Docker multi-etapa (`output: "standalone"`) en Google Cloud Run
+
+## Funcionalidades destacadas
+
+- **Sobre sellado interactivo:** al llegar la carta de Santa aparece un sobre cerrado con sello de lacre rojo y efecto realista de rasgado de papel al abrirlo (Web Audio API).
+- **Voz cálida de Santa («Escuchar postal»):** narración bajo demanda con Gemini TTS (`Charon`), caché en navegador por postal y control estricto de presupuesto (~\$2 USD).
+- **Mapa Mágico del Polo Norte:** atlas navideño cálido en SVG con geocodificación real de ciudades y estelas luminosas doradas hacia el Polo Norte.
+- **Descarga y compartir:** exportación de la postal como imagen PNG, botones para WhatsApp, Telegram y Facebook, favicon de gorrito de Santa y tarjeta Open Graph (`1200×630`).
 
 ## Endpoints principales
 
-- `POST /api/carta` — Valida `{ nombre, ciudad, carta }`, genera la respuesta de Santa con Gemini en Vertex AI y guarda el registro en Cloud Firestore.
+- `POST /api/carta` — Valida `{ nombre, ciudad, carta }`, genera la respuesta de Santa con Gemini en Vertex AI, geocodifica la ciudad en paralelo y guarda el registro en Cloud Firestore.
 - `GET /api/cartas` — Devuelve las cartas recientes desde Cloud Firestore (`dynamic = "force-dynamic"`).
+- `POST /api/voz` — Genera el audio de la postal con Gemini TTS respetando el tope global de presupuesto en Cloud Firestore (`config/tts_budget`).
 
 ## `SANTA_SYSTEM_PROMPT`
 
@@ -63,7 +71,7 @@ gcloud run deploy correspondencia-santa \
   --source . \
   --region us-central1 \
   --allow-unauthenticated \
-  --update-env-vars "GOOGLE_CLOUD_PROJECT=TU_PROJECT_ID,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=gemini-4-hydrogen"
+  --update-env-vars "GOOGLE_CLOUD_PROJECT=TU_PROJECT_ID,GOOGLE_CLOUD_LOCATION=global,GEMINI_MODEL=gemini-4-hydrogen,GEMINI_TTS_MODEL=gemini-3.8-flash-lite-tts,TTS_MAX_BUDGET_USD=2"
 ```
 
 ---

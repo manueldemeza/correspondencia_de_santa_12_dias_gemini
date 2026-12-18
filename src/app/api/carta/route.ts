@@ -4,6 +4,7 @@ import {
   MAX_CARTA_LENGTH,
   SYSTEM_INSTRUCTION_SANTA,
   generarRespuestaRespaldo,
+  geocodificarCiudad,
   guardarCarta,
   obtenerCartasRecientes,
 } from "@/lib/santa";
@@ -78,6 +79,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // Geocodifica en paralelo mientras Gemini genera la respuesta (0 ms de espera extra)
+    const coordsPromise = geocodificarCiudad(ciudadLimpia);
+
     const project =
       process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
       process.env.GCLOUD_PROJECT?.trim();
@@ -184,13 +188,15 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const coords = await coordsPromise;
     const registro = await guardarCarta(
       {
         nombre: nombreLimpio,
         ciudad: ciudadLimpia,
         carta: cartaLimpia,
       },
-      respuesta
+      respuesta,
+      coords
     );
 
     return NextResponse.json(

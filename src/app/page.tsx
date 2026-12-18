@@ -1,7 +1,15 @@
 "use client";
 
-import { CSSProperties, FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  CSSProperties,
+  FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { CartaRegistro } from "@/lib/santa";
+import MapaPoloNorte from "@/components/MapaPoloNorte";
 
 const MAX_CARTA_LENGTH = 500;
 
@@ -336,6 +344,135 @@ function descargarPostalComoImagen(registro: CartaRegistro) {
   enlace.click();
 }
 
+/**
+ * Reproduce un sonido realista de sello de lacre rompiéndose y papel grueso
+ * rasgándose al abrir el sobre, usando Web Audio API (sin permisos ni MP3).
+ */
+function reproducirSonidoAbrirSobre() {
+  if (typeof window === "undefined") return;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return;
+
+  try {
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const sr = ctx.sampleRate;
+
+    // 1. Chasquido seco del sello de lacre al desprenderse (0 - 45ms)
+    const snapLen = Math.floor(sr * 0.045);
+    const snapBuf = ctx.createBuffer(1, snapLen, sr);
+    const snapData = snapBuf.getChannelData(0);
+    for (let i = 0; i < snapLen; i++) {
+      const env = Math.pow(1 - i / snapLen, 3.2);
+      snapData[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const snapSrc = ctx.createBufferSource();
+    snapSrc.buffer = snapBuf;
+
+    const snapFilter = ctx.createBiquadFilter();
+    snapFilter.type = "bandpass";
+    snapFilter.frequency.setValueAtTime(2400, now);
+    snapFilter.Q.setValueAtTime(1.8, now);
+
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.32, now);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+    snapSrc.connect(snapFilter);
+    snapFilter.connect(snapGain);
+    snapGain.connect(ctx.destination);
+    snapSrc.start(now);
+
+    // 2. Rasgado de papel grueso con micro-vibración de fibras (35ms - 430ms)
+    const ripDuration = 0.4;
+    const ripLen = Math.floor(sr * ripDuration);
+    const ripBuf = ctx.createBuffer(1, ripLen, sr);
+    const ripData = ripBuf.getChannelData(0);
+    let prev = 0;
+    for (let i = 0; i < ripLen; i++) {
+      const t = i / ripLen;
+      // Envolvente con ataque rápido y caída natural
+      const macroEnv = Math.sin(Math.pow(t, 0.7) * Math.PI);
+      // Modulación irregular que imita las fibras del papel rasgándose
+      const fiberFlutter =
+        0.55 +
+        0.45 *
+          Math.abs(
+            Math.sin(t * 95 + Math.sin(t * 23) * 2.5) *
+              Math.cos(t * 47 + 0.8)
+          );
+      const white = Math.random() * 2 - 1;
+      // Ligero diferenciado para textura crujiente de papel
+      const crisp = white - prev * 0.65;
+      prev = white;
+      ripData[i] = crisp * macroEnv * fiberFlutter;
+    }
+
+    const ripSrc = ctx.createBufferSource();
+    ripSrc.buffer = ripBuf;
+
+    const ripBand = ctx.createBiquadFilter();
+    ripBand.type = "bandpass";
+    ripBand.frequency.setValueAtTime(1400, now + 0.035);
+    ripBand.frequency.linearRampToValueAtTime(3100, now + 0.2);
+    ripBand.frequency.linearRampToValueAtTime(1600, now + 0.43);
+    ripBand.Q.setValueAtTime(0.85, now + 0.035);
+
+    const ripHighpass = ctx.createBiquadFilter();
+    ripHighpass.type = "highpass";
+    ripHighpass.frequency.setValueAtTime(700, now + 0.035);
+
+    const ripGain = ctx.createGain();
+    ripGain.gain.setValueAtTime(0.001, now + 0.035);
+    ripGain.gain.linearRampToValueAtTime(0.36, now + 0.08);
+    ripGain.gain.setValueAtTime(0.32, now + 0.26);
+    ripGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+    ripSrc.connect(ripHighpass);
+    ripHighpass.connect(ripBand);
+    ripBand.connect(ripGain);
+    ripGain.connect(ctx.destination);
+    ripSrc.start(now + 0.035);
+
+    // 3. Crujido suave al desdoblar la postal (330ms - 540ms)
+    const foldLen = Math.floor(sr * 0.21);
+    const foldBuf = ctx.createBuffer(1, foldLen, sr);
+    const foldData = foldBuf.getChannelData(0);
+    for (let i = 0; i < foldLen; i++) {
+      const t = i / foldLen;
+      const env = Math.sin(t * Math.PI) * (0.6 + 0.4 * Math.sin(t * 36));
+      foldData[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const foldSrc = ctx.createBufferSource();
+    foldSrc.buffer = foldBuf;
+
+    const foldFilter = ctx.createBiquadFilter();
+    foldFilter.type = "bandpass";
+    foldFilter.frequency.setValueAtTime(950, now + 0.33);
+    foldFilter.Q.setValueAtTime(0.7, now + 0.33);
+
+    const foldGain = ctx.createGain();
+    foldGain.gain.setValueAtTime(0.14, now + 0.33);
+    foldGain.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
+
+    foldSrc.connect(foldFilter);
+    foldFilter.connect(foldGain);
+    foldGain.connect(ctx.destination);
+    foldSrc.start(now + 0.33);
+
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 900);
+  } catch {
+    // Si el navegador bloquea audio, la apertura continúa normalmente
+  }
+}
+
 export default function HomePage() {
   const [nombre, setNombre] = useState("");
   const [ciudad, setCiudad] = useState("");
@@ -346,11 +483,38 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [postalActual, setPostalActual] = useState<CartaRegistro | null>(null);
+  const [sobreAbierto, setSobreAbierto] = useState(true);
   const [cartasRecientes, setCartasRecientes] = useState<CartaRegistro[]>([]);
   const [cargandoRecientes, setCargandoRecientes] = useState(true);
   const [cuentaRegresiva, setCuentaRegresiva] =
     useState<CuentaRegresiva | null>(null);
   const [copiado, setCopiado] = useState(false);
+
+  const [cargandoVoz, setCargandoVoz] = useState(false);
+  const [reproduciendoVoz, setReproduciendoVoz] = useState(false);
+  const [avisoVoz, setAvisoVoz] = useState<string | null>(null);
+  const audioCacheRef = useRef<Map<string, string>>(new Map());
+  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+
+  const detenerVoz = useCallback(() => {
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+      audioPlayerRef.current.currentTime = 0;
+      audioPlayerRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setReproduciendoVoz(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      detenerVoz();
+      audioCacheRef.current.forEach((url) => URL.revokeObjectURL(url));
+      audioCacheRef.current.clear();
+    };
+  }, [detenerVoz]);
 
   const cargarCartasRecientes = useCallback(async () => {
     try {
@@ -459,6 +623,7 @@ export default function HomePage() {
       };
 
       setPostalActual(registroFinal);
+      setSobreAbierto(false);
       setCartasRecientes((prev) => [
         registroFinal,
         ...prev.filter((item) => item.id !== registroFinal.id),
@@ -480,9 +645,105 @@ export default function HomePage() {
   }
 
   function abrirEnPostal(registro: CartaRegistro) {
+    detenerVoz();
+    setAvisoVoz(null);
     setPostalActual(registro);
+    setSobreAbierto(true);
     setCopiado(false);
     setTabActiva("postal");
+  }
+
+  function abrirSobreSellado() {
+    reproducirSonidoAbrirSobre();
+    setSobreAbierto(true);
+  }
+
+  async function escucharPostal(registro: CartaRegistro) {
+    if (reproduciendoVoz) {
+      detenerVoz();
+      return;
+    }
+
+    setAvisoVoz(null);
+
+    const reproducirUrl = (blobUrl: string) => {
+      detenerVoz();
+      const audio = new Audio(blobUrl);
+      audioPlayerRef.current = audio;
+      audio.onended = () => {
+        setReproduciendoVoz(false);
+        audioPlayerRef.current = null;
+      };
+      audio.onerror = () => {
+        setReproduciendoVoz(false);
+        audioPlayerRef.current = null;
+        setAvisoVoz("No se pudo reproducir el audio en este navegador.");
+      };
+      setReproduciendoVoz(true);
+      void audio.play().catch(() => {
+        setReproduciendoVoz(false);
+        setAvisoVoz("Toca nuevamente el botón para permitir la reproducción.");
+      });
+    };
+
+    // Si ya se generó el audio de esta postal, lo reutilizamos sin llamar a la API
+    const cachedUrl = audioCacheRef.current.get(registro.id);
+    if (cachedUrl) {
+      reproducirUrl(cachedUrl);
+      return;
+    }
+
+    setCargandoVoz(true);
+
+    try {
+      const res = await fetch("/api/voz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texto: registro.respuesta }),
+      });
+
+      if (res.ok && res.headers.get("content-type")?.startsWith("audio/")) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        audioCacheRef.current.set(registro.id, url);
+        reproducirUrl(url);
+        return;
+      }
+
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        fallbackNavegador?: boolean;
+      };
+
+      // Respaldo con voz del navegador si se alcanzó el tope de presupuesto ($2) o falló la nube
+      if (
+        data.fallbackNavegador &&
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window
+      ) {
+        setAvisoVoz(
+          data.error ??
+            "Usando lectura del navegador mientras Santa descansa su voz."
+        );
+        const utter = new SpeechSynthesisUtterance(registro.respuesta);
+        utter.lang = "es-MX";
+        utter.rate = 0.92;
+        utter.pitch = 0.85;
+        utter.onend = () => setReproduciendoVoz(false);
+        utter.onerror = () => setReproduciendoVoz(false);
+        setReproduciendoVoz(true);
+        window.speechSynthesis.speak(utter);
+        return;
+      }
+
+      setAvisoVoz(
+        data.error ?? "No se pudo cargar la voz de Santa en este momento."
+      );
+    } catch {
+      setAvisoVoz("Hubo un problema al conectar con la voz de Santa.");
+    } finally {
+      setCargandoVoz(false);
+    }
   }
 
   async function copiarPostal(registro: CartaRegistro) {
@@ -544,35 +805,67 @@ export default function HomePage() {
         ))}
       </div>
 
-      {/* Encabezado festivo */}
-      <header className="relative z-10 border-b border-amber-200/25 bg-gradient-to-r from-[#6e1119] via-[#8f1822] to-[#6e1119] text-amber-50 shadow-lg shadow-black/30">
+      {/* Encabezado festivo en rojo terciopelo cálido de Santa con guirnalda de lucecitas */}
+      <header className="santa-header relative z-10 overflow-hidden border-b border-[#e6be70]/35 text-[#fdf5e6] shadow-lg shadow-black/35">
+        {/* Guirnalda minimalista de lucecitas navideñas cálidas */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none flex items-center justify-around border-b border-[#f0d39a]/15 bg-black/15 px-4 py-1.5"
+        >
+          {[
+            { color: "#ffe39f", dur: "2.8s", delay: "0s" },
+            { color: "#f6b29a", dur: "3.4s", delay: "-1.1s" },
+            { color: "#fde8b2", dur: "3.0s", delay: "-0.5s" },
+            { color: "#b6e3c6", dur: "3.6s", delay: "-1.8s" },
+            { color: "#ffe39f", dur: "2.9s", delay: "-0.9s" },
+            { color: "#f6b29a", dur: "3.2s", delay: "-2.1s" },
+            { color: "#fde8b2", dur: "3.5s", delay: "-0.3s" },
+            { color: "#b6e3c6", dur: "3.1s", delay: "-1.5s" },
+            { color: "#ffe39f", dur: "2.7s", delay: "-0.7s" },
+            { color: "#f6b29a", dur: "3.3s", delay: "-1.9s" },
+          ].map((luz, i) => (
+            <span
+              key={i}
+              className="fairy-light h-2 w-2 rounded-full"
+              style={
+                {
+                  backgroundColor: luz.color,
+                  boxShadow: `0 0 8px ${luz.color}`,
+                  "--twinkle-dur": luz.dur,
+                  "--twinkle-delay": luz.delay,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </div>
+
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <p className="inline-flex items-center gap-2 rounded-full bg-black/20 px-3 py-1 text-xs font-semibold tracking-wider uppercase text-amber-100">
+              <p className="inline-flex items-center gap-2 rounded-full border border-[#f0d39a]/35 bg-black/20 px-3 py-1 text-xs font-semibold tracking-wider uppercase text-[#f7dca0]">
                 <span aria-hidden="true">❄</span>
                 Servicio Postal del Polo Norte
               </p>
-              <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
+              <h1 className="font-serif text-2xl font-bold tracking-tight text-[#fff6e6] sm:text-3xl lg:text-4xl">
                 La Correspondencia de Santa
               </h1>
-              <p className="max-w-xl text-sm text-amber-100/95 sm:text-base">
+              <p className="max-w-xl text-sm text-[#f5e1c8] sm:text-base">
                 Escribe tus deseos navideños y recibe al instante una postal
                 cálida firmada por Santa Claus.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 rounded-xl border border-amber-200/30 bg-black/20 px-4 py-3 text-sm backdrop-blur-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-[#f0d39a]/35 bg-[#3d0e12]/55 px-4 py-3 text-sm shadow-inner backdrop-blur-xs">
               <span className="text-2xl" aria-hidden="true">
                 📮
               </span>
               <div>
-                <p className="font-semibold text-amber-50">
+                <p className="font-semibold text-[#fff3d6]">
                   {cuentaRegresiva
                     ? cuentaRegresiva.titulo
                     : "Buzón abierto"}
                 </p>
-                <p className="text-xs text-amber-100/90">
+                <p className="text-xs text-[#f0d9bc]">
                   {cuentaRegresiva
                     ? cuentaRegresiva.subtitulo
                     : "Envío directo al taller de los elfos"}
@@ -640,7 +933,7 @@ export default function HomePage() {
                     htmlFor="ciudad"
                     className="mb-1.5 block text-sm font-semibold text-[#ede0cd]"
                   >
-                    Tu ciudad
+                    Tu ciudad y país
                   </label>
                   <input
                     id="ciudad"
@@ -651,7 +944,7 @@ export default function HomePage() {
                     maxLength={80}
                     value={ciudad}
                     onChange={(e) => setCiudad(e.target.value)}
-                    placeholder="Ej. Guadalajara"
+                    placeholder="Ej. Iguala, México"
                     className="w-full rounded-xl border border-[#c9922e]/25 bg-[#0c161d] px-3.5 py-2.5 text-base text-[#f3e6d3] placeholder:text-[#7f909b] focus:border-[#d4a24c] focus:outline-none focus:ring-2 focus:ring-[#d4a24c]/30"
                   />
                 </div>
@@ -820,6 +1113,86 @@ export default function HomePage() {
                       Cruzando las nubes hacia el taller del Polo Norte para que
                       Santa la lea junto a la chimenea.
                     </p>
+                  </div>
+                ) : postalActual && !sobreAbierto ? (
+                  /* Sobre cerrado interactivo con sello de lacre rojo */
+                  <div className="postcard-reveal flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-[#c9922e]/35 bg-gradient-to-b from-[#1a1613] to-[#121c24] p-6 text-center shadow-lg shadow-black/40">
+                    <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-[#d9ad5b]">
+                      Correo Aéreo · Polo Norte
+                    </p>
+                    <h3 className="mt-1.5 font-script text-3xl font-bold text-[#f3e6d3] sm:text-4xl">
+                      ¡Llegó una carta para {postalActual.nombre}!
+                    </h3>
+                    <p className="mt-1 text-xs text-[#bfb2a0]">
+                      Destino: {postalActual.ciudad} · Sellada en el taller de
+                      Santa
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={abrirSobreSellado}
+                      aria-label="Tocar el sello de lacre rojo para abrir tu postal de Santa"
+                      className="group relative mt-6 w-full max-w-sm overflow-hidden rounded-xl border border-[#c9922e]/45 bg-[#231d18] p-6 shadow-xl transition-transform duration-200 hover:-translate-y-1 hover:border-[#f0d39a]/75 focus:outline-none focus:ring-2 focus:ring-[#d4a24c]"
+                    >
+                      {/* Solapa triangular del sobre */}
+                      <svg
+                        viewBox="0 0 320 120"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-24 w-full"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M0 0 L160 88 L320 0 Z"
+                          fill="#2e251e"
+                          stroke="#c9922e"
+                          strokeOpacity="0.35"
+                          strokeWidth="1.5"
+                        />
+                      </svg>
+
+                      {/* Sello de lacre interactivo */}
+                      <div className="relative z-10 flex flex-col items-center pt-5">
+                        <svg
+                          viewBox="0 0 72 72"
+                          className="h-18 w-18 drop-shadow-lg transition-transform duration-200 group-hover:scale-110"
+                          aria-hidden="true"
+                        >
+                          <defs>
+                            <radialGradient
+                              id="sealedWaxGrad"
+                              cx="35%"
+                              cy="30%"
+                              r="70%"
+                            >
+                              <stop offset="0%" stopColor="#d13240" />
+                              <stop offset="65%" stopColor="#851620" />
+                              <stop offset="100%" stopColor="#4f0a11" />
+                            </radialGradient>
+                          </defs>
+                          <path
+                            d="M36 5 C45 4, 54 8, 60 15 C66 22, 68 31, 66 40 C65 50, 60 59, 51 64 C42 68, 30 68, 21 63 C12 58, 6 49, 6 39 C5 29, 9 19, 17 13 C23 8, 29 6, 36 5 Z"
+                            fill="url(#sealedWaxGrad)"
+                          />
+                          <circle
+                            cx="36"
+                            cy="36"
+                            r="22"
+                            fill="none"
+                            stroke="#f0d39a"
+                            strokeOpacity="0.7"
+                            strokeWidth="1.5"
+                          />
+                          <path
+                            d="M36 22 L39.2 31.4 L49 31.8 L41.2 37.8 L44 47.2 L36 41.6 L28 47.2 L30.8 37.8 L23 31.8 L32.8 31.4 Z"
+                            fill="#f0d39a"
+                          />
+                        </svg>
+
+                        <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#d4a24c]/45 bg-[#8f1c25] px-4 py-1.5 text-xs font-semibold text-[#fdf6e7] shadow-sm transition-colors group-hover:bg-[#a6222c]">
+                          Toca el sello para abrir tu postal
+                        </span>
+                      </div>
+                    </button>
                   </div>
                 ) : postalActual ? (
                   (() => {
@@ -1004,9 +1377,38 @@ export default function HomePage() {
                             </svg>
                           </div>
 
-                          {/* Acciones: Guardar imagen, copiar y compartir */}
+                          {/* Acciones: Escuchar voz, guardar imagen, copiar y compartir */}
                           <div className="mt-4 space-y-3 border-t border-[#c9922e]/15 pt-4">
                             <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={cargandoVoz}
+                                onClick={() =>
+                                  void escucharPostal(postalActual)
+                                }
+                                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#d4a24c]/55 bg-[#8f1c25] px-3.5 py-2 text-xs font-semibold text-[#fdf6e7] transition-colors hover:bg-[#a6222c] focus:outline-none focus:ring-2 focus:ring-[#d4a24c]/50 disabled:cursor-not-allowed disabled:opacity-70"
+                              >
+                                {cargandoVoz ? (
+                                  <>
+                                    <span
+                                      className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#fdf6e7] border-t-transparent"
+                                      aria-hidden="true"
+                                    />
+                                    Preparando voz de Santa...
+                                  </>
+                                ) : reproduciendoVoz ? (
+                                  <>
+                                    <span aria-hidden="true">⏹️</span>
+                                    Detener voz
+                                  </>
+                                ) : (
+                                  <>
+                                    <span aria-hidden="true">🔊</span>
+                                    Escuchar postal
+                                  </>
+                                )}
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1073,6 +1475,15 @@ export default function HomePage() {
                                 Facebook
                               </button>
                             </div>
+
+                            {avisoVoz && (
+                              <p
+                                role="status"
+                                className="text-[11px] font-medium text-[#f0d39a]"
+                              >
+                                {avisoVoz}
+                              </p>
+                            )}
 
                             <p className="text-[11px] text-[#a99b89]">
                               Tip: guarda la imagen de la postal para subirla a
@@ -1177,6 +1588,15 @@ export default function HomePage() {
               </div>
             )}
           </section>
+        </div>
+
+        {/* Radar Postal Mundial con rutas luminosas al Polo Norte */}
+        <div className="mt-6 lg:mt-8">
+          <MapaPoloNorte
+            cartas={cartasRecientes}
+            ciudadActiva={postalActual?.ciudad}
+            nombreActivo={postalActual?.nombre}
+          />
         </div>
       </main>
 
